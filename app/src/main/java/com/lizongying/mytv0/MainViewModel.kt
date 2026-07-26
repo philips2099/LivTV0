@@ -164,13 +164,13 @@ class MainViewModel : ViewModel() {
                 name = tvModel.tv.title
             }
             val url = tvModel.tv.logo
-            /*****
+
             var urls =
                  listOf(
-                    "https://live.fanmingming.cn/tv/$name.png"
+                    "https://epg.112114.xyz/logo/$name.png"
                 ) + getUrls("https://raw.githubusercontent.com/fanmingming/live/main/tv/$name.png")
-            ****/
-            var urls = getUrls("https://raw.githubusercontent.com/fanmingming/live/main/tv/$name.png")
+
+            //var urls = getUrls("https://raw.githubusercontent.com/fanmingming/live/main/tv/$name.png")
 
             if (url.isNotEmpty()) {
                 urls = (getUrls(url) + urls).distinct()
