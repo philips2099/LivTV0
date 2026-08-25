@@ -210,11 +210,11 @@ CCTV风云足球,http://27.41.245.32:801/hls/906/index.m3u8
 爱情公寓,http://live.metshop.top/huya/11336726
 胡八一胖子,http://live.metshop.top/huya/31081313
 林正英经典,http://live.metshop.top/huya/30439645
-金庸武侠,http://live.metshop.top/huya/30650192
 庆余年范闲,http://live.metshop.top/huya/11352960
 铁齿铜牙纪晓岚,http://live.metshop.top/huya/11342396
 新水浒传,http://live.metshop.top/huya/11342384
-国产探案神剧,http://live.metshop.top/huya/20969144
+少年包青天1,http://live.metshop.top/huya/11352958
+少年包青天2,http://live.metshop.top/huya/20969144
 港台动作片,http://live.metshop.top/huya/10871113
 电影犯罪片,http://live.metshop.top/huya/11352974?cdn=alicdn
 电影蜘蛛侠,http://live.metshop.top/huya/21059599?cdn=alicdn
@@ -223,10 +223,8 @@ CCTV风云足球,http://27.41.245.32:801/hls/906/index.m3u8
 电影贺岁,http://live.metshop.top/huya/11601971?cdn=alicdn
 电影高分动作,http://live.metshop.top/huya/11352884?cdn=alicdn
 电影功夫片,http://live.metshop.top/huya/11352941?cdn=alicdn
-电影动作电影,http://live.metshop.top/huya/11602077?cdn=alicdn
 电影战争片,http://live.metshop.top/huya/21059574?cdn=alicdn
-科幻片1,http://live.metshop.top/huya/23746486
-科幻片2,http://live.metshop.top/huya/26355781
+科幻片,http://live.metshop.top/huya/26355781
 喜剧电影,http://live.metshop.top/huya/11602031
 动画电影1,http://live.metshop.top/huya/11352878
 动画电影2,http://live.metshop.top/huya/30080256
