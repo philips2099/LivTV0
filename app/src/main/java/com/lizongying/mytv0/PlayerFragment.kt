@@ -182,7 +182,7 @@ class PlayerFragment : Fragment() {
         this.tvModel = tvModel
         showDebugInfo(tvModel)
         try {
-            val p = player ?: return@try
+            val p = player ?: return
             var attempts = 0
             val maxAttempts = tvModel.tv.uris.size
 
