@@ -1,10 +1,7 @@
 package com.lizongying.mytv0
 
-import android.app.DownloadManager
-import android.app.DownloadManager.Request
 import android.content.Context
 import android.content.Intent
-import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -21,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 
 
 class UpdateManager(
@@ -30,8 +28,6 @@ class UpdateManager(
     ConfirmationFragment.ConfirmationListener {
 
     var release: ReleaseResponse? = null
-    private var downloadId: Long = -1
-    private val handler = Handler(Looper.getMainLooper())
 
     private suspend fun getRelease(): ReleaseResponse? {
         val urls = getUrls(VERSION_URL)
@@ -103,95 +99,78 @@ class UpdateManager(
             return
         }
 
-        Log.i(TAG, "startDownload apkUrl=${release.apk_url}, apkName=${release.apk_name}")
+        val apkUrl = release.apk_url
+        val apkName = release.apk_name
+        Log.i(TAG, "startDownload apkUrl=$apkUrl, apkName=$apkName")
 
-        val downloadManager =
-            context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val request =
-            Request(Uri.parse(release.apk_url))
         val saveDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
         Log.i(TAG, "save dir=$saveDir")
         saveDir?.mkdirs()
-        request.setDestinationInExternalFilesDir(
-            context,
-            Environment.DIRECTORY_DOWNLOADS,
-            release.apk_name
-        )
-        request.setTitle("${context.getString(R.string.app_name)} ${release.version_name}")
-        request.setNotificationVisibility(Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        request.setAllowedOverRoaming(false)
-        request.setMimeType("application/vnd.android.package-archive")
 
-        downloadId = downloadManager.enqueue(request)
-        Log.i(TAG, "downloadId=$downloadId")
+        val apkFile = File(saveDir, apkName)
+        if (apkFile.exists()) apkFile.delete()
 
-        pollDownloadStatus()
-    }
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val request = okhttp3.Request.Builder().url(apkUrl).build()
+                val response = HttpClient.okHttpClient.newCall(request).execute()
 
-    private fun pollDownloadStatus() {
-        val downloadManager =
-            context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                if (!response.isSuccessful) {
+                    Log.e(TAG, "download failed: ${response.code}")
+                    withContext(Dispatchers.Main) { "下载失败".showToast() }
+                    return@launch
+                }
 
-        val runnable = object : Runnable {
-            override fun run() {
-                if (downloadId == -1L) return
+                val body = response.body ?: run {
+                    Log.e(TAG, "response body is null")
+                    withContext(Dispatchers.Main) { "下载失败".showToast() }
+                    return@launch
+                }
 
-                val query = DownloadManager.Query().setFilterById(downloadId)
-                val cursor: Cursor = downloadManager.query(query)
-                cursor.use {
-                    if (!it.moveToFirst()) {
-                        Log.w(TAG, "cursor empty, retry")
-                        handler.postDelayed(this, 1000)
-                        return
-                    }
+                val totalBytes = body.contentLength()
+                Log.i(TAG, "download started, total=$totalBytes")
 
-                    val statusIndex = it.getColumnIndex(DownloadManager.COLUMN_STATUS)
-                    val status = it.getInt(statusIndex)
-                    Log.i(TAG, "download status=$status (2=RUNNING,4=SUCCESSFUL,5=FAILED,6=PAUSED)")
-
-                    when (status) {
-                        DownloadManager.STATUS_RUNNING,
-                        DownloadManager.STATUS_PAUSED,
-                        DownloadManager.STATUS_PENDING -> {
-                            val bytesDownloaded =
-                                it.getInt(it.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                            val bytesTotal =
-                                it.getInt(it.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                            if (bytesTotal != -1) {
-                                val progress = (bytesDownloaded * 100L / bytesTotal).toInt()
-                                Log.i(TAG, "Download progress: $progress% ($bytesDownloaded/$bytesTotal)")
-                            } else {
-                                Log.i(TAG, "Download progress: waiting...")
+                body.byteStream().use { input ->
+                    FileOutputStream(apkFile).use { output ->
+                        val buffer = ByteArray(8192)
+                        var downloaded = 0L
+                        var read: Int
+                        while (input.read(buffer).also { read = it } != -1) {
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            if (totalBytes > 0) {
+                                val progress = (downloaded * 100L / totalBytes).toInt()
+                                Log.i(TAG, "Download progress: $progress% ($downloaded/$totalBytes)")
                             }
-                            handler.postDelayed(this, 1000)
                         }
-
-                        DownloadManager.STATUS_SUCCESSFUL -> {
-                            Log.i(TAG, "Download successful!")
-                            installNewVersion()
-                        }
-
-                        DownloadManager.STATUS_FAILED -> {
-                            Log.e(TAG, "Download failed")
-                            "下载失败".showToast()
-                        }
+                        output.flush()
                     }
                 }
+
+                Log.i(TAG, "Download successful! file size=${apkFile.length()}")
+                withContext(Dispatchers.Main) {
+                    installNewVersion(apkFile)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "download error: ${e.message}", e)
+                withContext(Dispatchers.Main) { "下载失败".showToast() }
             }
         }
-        handler.post(runnable)
     }
 
-    private fun installNewVersion() {
-        val downloadManager =
-            context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val apkUri = downloadManager.getUriForDownloadedFile(downloadId)
+    private fun installNewVersion(apkFile: File) {
+        Log.i(TAG, "installNewVersion apkFile=$apkFile exists=${apkFile.exists()} size=${apkFile.length()}")
 
-        if (apkUri == null) {
-            Log.e(TAG, "getUriForDownloadedFile returned null")
-            return
+        val apkUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+        } else {
+            Uri.fromFile(apkFile)
         }
-        Log.i(TAG, "installNewVersion apkUri=$apkUri")
+        Log.i(TAG, "apkUri=$apkUri")
 
         val installIntent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(apkUri, "application/vnd.android.package-archive")
@@ -201,11 +180,12 @@ class UpdateManager(
         context.startActivity(installIntent)
         Log.i(TAG, "install intent started")
 
-        handler.postDelayed({
+        Handler(Looper.getMainLooper()).postDelayed({
             try {
-                downloadManager.remove(downloadId)
-                downloadId = -1
-                Log.i(TAG, "download removed and cleaned up")
+                if (apkFile.exists()) {
+                    apkFile.delete()
+                    Log.i(TAG, "apk file cleaned up")
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "cleanup error: ${e.message}")
             }
@@ -227,6 +207,5 @@ class UpdateManager(
     }
 
     fun destroy() {
-        handler.removeCallbacksAndMessages(null)
     }
 }
