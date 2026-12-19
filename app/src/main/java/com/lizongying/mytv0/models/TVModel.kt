@@ -82,6 +82,18 @@ class TVModel(var tv: TV) : ViewModel() {
         return tv.uris[videoIndexValue]
     }
 
+    fun getVideoUrls(): List<String> {
+        return tv.uris
+    }
+
+    fun getVideoUrlsInfo(): String {
+        val sb = StringBuilder()
+        tv.uris.forEachIndexed { index, url ->
+            sb.append("\n${index + 1}. $url")
+        }
+        return sb.toString()
+    }
+
     private val _like = MutableLiveData<Boolean>()
     val like: LiveData<Boolean>
         get() = _like
@@ -132,15 +144,15 @@ class TVModel(var tv: TV) : ViewModel() {
             _httpDataSource = okHttpDataSource
 
             sourceTypeList = if (path.lowercase().endsWith(".m3u8")) {
-                listOf(SourceType.HLS)
+                listOf(SourceType.HLS, SourceType.PROGRESSIVE)
             } else if (path.lowercase().endsWith(".mpd")) {
-                listOf(SourceType.DASH)
+                listOf(SourceType.DASH, SourceType.HLS, SourceType.PROGRESSIVE)
             } else if (scheme.lowercase() == "rtsp") {
-                listOf(SourceType.RTSP)
+                listOf(SourceType.RTSP, SourceType.PROGRESSIVE)
             } else if (scheme.lowercase() == "rtmp") {
-                listOf(SourceType.RTMP)
+                listOf(SourceType.RTMP, SourceType.PROGRESSIVE)
             } else if (scheme.lowercase() == "rtp") {
-                listOf(SourceType.RTP)
+                listOf(SourceType.RTP, SourceType.PROGRESSIVE)
             } else {
                 listOf(SourceType.HLS, SourceType.PROGRESSIVE)
             }
@@ -157,6 +169,10 @@ class TVModel(var tv: TV) : ViewModel() {
     fun getSourceTypeCurrent(): SourceType {
         sourceTypeIndex = max(0, min(sourceTypeList.size - 1, sourceTypeIndex))
         return sourceTypeList[sourceTypeIndex]
+    }
+
+    fun getSourceTypeListSize(): Int {
+        return sourceTypeList.size
     }
 
     fun nextSourceType(): Boolean {
@@ -227,6 +243,9 @@ class TVModel(var tv: TV) : ViewModel() {
         sourceTypeList = listOf(
             SourceType.UNKNOWN,
         )
+        sourceTypeIndex = 0
+        retryTimes = 0
+        setErrInfo("")
 
         return isLastVideo()
     }

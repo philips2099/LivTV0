@@ -721,6 +721,10 @@ class MainActivity : AppCompatActivity() {
         playerFragment.updatePlayer()
     }
 
+    fun hideDebugInfo() {
+        playerFragment.hideDebugInfo()
+    }
+
     fun settingActive() {
         handler.removeCallbacks(hideSetting)
         handler.postDelayed(hideSetting, delayHideSetting)
@@ -986,7 +990,11 @@ class MainActivity : AppCompatActivity() {
             }
 
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                showSetting()
+                if (playerFragment.isAdded && !playerFragment.isHidden) {
+                    playerFragment.switchLine()
+                } else {
+                    showSetting()
+                }
             }
         }
         return false

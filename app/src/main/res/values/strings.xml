@@ -52,5 +52,9 @@
     <string name="display_seconds">Display Seconds</string>
     <string name="no_video_source">No Video Source</string>
     <string name="soft_decode">Soft Decode</string>
+    <string name="debug_info">Show Debug Info</string>
     <string name="epg_is_empty">EPG is empty</string>
+    <string name="switching_source_type">Switching to %s playback</string>
+    <string name="switching_video_url">Switching to backup URL</string>
+    <string name="video_sources_info">Video sources: %d</string>
 </resources>

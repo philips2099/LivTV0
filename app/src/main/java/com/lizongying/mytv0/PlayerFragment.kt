@@ -33,6 +33,7 @@ class PlayerFragment : Fragment() {
     private var player: ExoPlayer? = null
 
     private var tvModel: TVModel? = null
+    private var lastTvId: Int = -1
     private val aspectRatio = 16f / 9f
 
     private val handler = Handler(Looper.myLooper()!!)
@@ -109,6 +110,7 @@ class PlayerFragment : Fragment() {
                     tv.confirmVideoIndex()
                     tv.setErrInfo("")
                     tv.retryTimes = 0
+                    showDebugInfo(tv)
                 } else {
                     Log.i(TAG, "${tv.tv.title} 播放停止")
                 }
@@ -135,27 +137,31 @@ class PlayerFragment : Fragment() {
 
                 val tv = tvModel!!
 
-                if (tv.retryTimes < tv.retryMaxTimes) {
-                    var last = true
-                    if (tv.getSourceTypeDefault() == SourceType.UNKNOWN) {
-                        last = tv.nextSourceType()
-                    }
+                val sourceTypeListSize = tv.getSourceTypeListSize()
+
+                if (sourceTypeListSize > 1 && tv.retryTimes < sourceTypeListSize - 1) {
+                    tv.retryTimes++
+                    tv.nextSourceType()
                     tv.setReady(true)
-                    if (last) {
-                        tv.retryTimes++
-                    }
-                    Log.i(
-                        TAG,
-                        "retry ${tv.videoIndex.value} ${tv.getSourceTypeCurrent()} ${tv.retryTimes}/${tv.retryMaxTimes}"
-                    )
+                    showDebugInfo(tv)
+                    Log.i(TAG, "retry url=${tv.videoIndexValue} source=${tv.getSourceTypeCurrent().name} ${tv.retryTimes}/${sourceTypeListSize - 1}")
                 } else {
                     if (!tv.isLastVideo()) {
                         tv.nextVideo()
                         tv.setReady(true)
-                        tv.retryTimes = 0
+                        showDebugInfo(tv)
+                        val url = tv.getVideoUrl()
+                        val urlSnippet = url?.let {
+                            when {
+                                it.length > 21 -> it.substring(7, 21)
+                                it.length > 7 -> it.substring(7)
+                                else -> it
+                            }
+                        } ?: ""
+                        "正在尝试播放源 ...$urlSnippet...".showToast()
+                        Log.i(TAG, "switch to next video url, index=${tv.videoIndexValue}")
                     } else {
                         tv.setErrInfo(R.string.play_error.getString())
-                        // 3秒后自动切换到下一个频道
                         handler.postDelayed({
                             (activity as MainActivity).next()
                         }, 3000)
@@ -173,6 +179,7 @@ class PlayerFragment : Fragment() {
     @OptIn(UnstableApi::class)
     fun play(tvModel: TVModel) {
         this.tvModel = tvModel
+        showDebugInfo(tvModel)
         player?.run {
             tvModel.getVideoUrl() ?: return
 
@@ -230,6 +237,22 @@ class PlayerFragment : Fragment() {
         hideVolume()
     }
 
+    fun switchLine() {
+        if (tvModel == null) return
+        val tv = tvModel!!
+        if (tv.tv.uris.size <= 1) {
+            "没有更多线路".showToast()
+            return
+        }
+        val nextIndex = (tv.videoIndexValue + 1) % tv.tv.uris.size
+        binding.switchHint.text = "正在切换到线路 ${nextIndex + 1}/${tv.tv.uris.size}"
+        binding.switchHint.visibility = View.VISIBLE
+        handler.removeCallbacks(hideSwitchHintRunnable)
+        handler.postDelayed(hideSwitchHintRunnable, 3 * 1000L)
+        tv.nextVideo()
+        play(tv)
+    }
+
     fun setVolumeMax(volume: Int) {
         binding.volume.max = volume
     }
@@ -262,6 +285,47 @@ class PlayerFragment : Fragment() {
     private val hideVolumeRunnable = Runnable {
         binding.icon.visibility = View.GONE
         binding.volume.visibility = View.GONE
+    }
+
+    private val hideDebugInfoRunnable = Runnable {
+        binding.debugInfo.visibility = View.GONE
+    }
+
+    private val hideSwitchHintRunnable = Runnable {
+        binding.switchHint.visibility = View.GONE
+    }
+
+    private fun showDebugInfo(tv: TVModel) {
+        if (!SP.debugInfo) return
+        val sourceType = tv.getSourceTypeCurrent().name
+        val lineInfo = "${tv.videoIndexValue + 1}/${tv.tv.uris.size}"
+        val retryInfo = if (tv.retryTimes > 0) " 重试${tv.retryTimes}" else ""
+        val sb = StringBuilder()
+        sb.append(tv.tv.title)
+        sb.append("  线路:").append(lineInfo)
+        sb.append(" 方式:").append(sourceType)
+        sb.append(retryInfo)
+
+        val allUris = tv.getVideoUrls()
+        allUris.forEachIndexed { index, u ->
+            val urlDisplay = if (u.length > 50) u.take(50) + ".." else u
+            if (index == tv.videoIndexValue) {
+                sb.append("\n▶ ")
+            } else {
+                sb.append("\n  ")
+            }
+            sb.append(index + 1).append(". ").append(urlDisplay)
+        }
+
+        binding.debugInfo.text = sb.toString()
+        binding.debugInfo.visibility = View.VISIBLE
+        handler.removeCallbacks(hideDebugInfoRunnable)
+        handler.postDelayed(hideDebugInfoRunnable, 5 * 1000L)
+    }
+
+    fun hideDebugInfo() {
+        handler.removeCallbacks(hideDebugInfoRunnable)
+        binding.debugInfo.visibility = View.GONE
     }
 
     override fun onResume() {

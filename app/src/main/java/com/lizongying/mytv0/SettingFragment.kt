@@ -125,6 +125,16 @@ class SettingFragment : Fragment() {
             mainActivity.settingActive()
         }
 
+        val switchDebugInfo = _binding?.switchDebugInfo
+        switchDebugInfo?.isChecked = SP.debugInfo
+        switchDebugInfo?.setOnCheckedChangeListener { _, isChecked ->
+            SP.debugInfo = isChecked
+            if (!isChecked) {
+                mainActivity.hideDebugInfo()
+            }
+            mainActivity.settingActive()
+        }
+
         binding.remoteSettings.setOnClickListener {
             val imageModalFragment = ModalFragment()
             val args = Bundle()
@@ -255,6 +265,7 @@ class SettingFragment : Fragment() {
             binding.switchCompactMenu,
             binding.switchDisplaySeconds,
             binding.switchSoftDecode,
+            binding.switchDebugInfo,
         )) {
             i.textSize = textSizeSwitch
             i.layoutParams = layoutParamsSwitch
@@ -497,4 +508,3 @@ class SettingFragment : Fragment() {
         const val PERMISSION_READ_EXTERNAL_STORAGE_REQUEST_CODE = 2
     }
 }
-

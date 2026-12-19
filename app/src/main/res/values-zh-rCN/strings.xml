@@ -52,5 +52,9 @@
     <string name="display_seconds">时间显示秒</string>
     <string name="no_video_source">暂无视频源</string>
     <string name="soft_decode">软解</string>
+    <string name="debug_info">显示调试信息</string>
     <string name="epg_is_empty">节目单为空</string>
+    <string name="switching_source_type">正在切换到 %s 播放方式</string>
+    <string name="switching_video_url">正在切换到备用播放地址</string>
+    <string name="video_sources_info">共有 %d 个播放源</string>
 </resources>
