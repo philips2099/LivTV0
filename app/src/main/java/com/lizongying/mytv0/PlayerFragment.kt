@@ -182,37 +182,37 @@ class PlayerFragment : Fragment() {
         this.tvModel = tvModel
         showDebugInfo(tvModel)
         try {
-            player?.run {
-                var attempts = 0
-                val maxAttempts = tvModel.tv.uris.size
+            val p = player ?: return@try
+            var attempts = 0
+            val maxAttempts = tvModel.tv.uris.size
 
-                while (attempts < maxAttempts) {
-                    attempts++
-                    tvModel.getVideoUrl() ?: run {
-                        if (tvModel.isLastVideo()) break
-                        tvModel.nextVideo()
-                        continue
-                    }
-
-                    val last = tvModel.isLastVideo()
-                    val mediaItem = tvModel.getMediaItem()
-                    if (mediaItem == null) {
-                        if (last) {
-                            tvModel.setErrInfo(R.string.play_error.getString())
-                            break
-                        }
-                        tvModel.nextVideo()
-                        continue
-                    }
-                    val mediaSource = tvModel.getMediaSource()
-                    if (mediaSource != null) {
-                        setMediaSource(mediaSource)
-                    } else {
-                        setMediaItem(mediaItem)
-                    }
-                    prepare()
-                    break
+            while (attempts < maxAttempts) {
+                attempts++
+                val url = tvModel.getVideoUrl()
+                if (url == null) {
+                    if (tvModel.isLastVideo()) break
+                    tvModel.nextVideo()
+                    continue
                 }
+
+                val last = tvModel.isLastVideo()
+                val mediaItem = tvModel.getMediaItem()
+                if (mediaItem == null) {
+                    if (last) {
+                        tvModel.setErrInfo(R.string.play_error.getString())
+                        break
+                    }
+                    tvModel.nextVideo()
+                    continue
+                }
+                val mediaSource = tvModel.getMediaSource()
+                if (mediaSource != null) {
+                    p.setMediaSource(mediaSource)
+                } else {
+                    p.setMediaItem(mediaItem)
+                }
+                p.prepare()
+                break
             }
         } catch (e: Exception) {
             Log.e(TAG, "play exception, index=${tvModel.videoIndexValue}, url=${tvModel.getVideoUrl()}", e)
