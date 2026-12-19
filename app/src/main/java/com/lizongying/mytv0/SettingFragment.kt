@@ -4,6 +4,7 @@ import MainViewModel
 import MainViewModel.Companion.CACHE_FILE_NAME
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -146,6 +147,8 @@ class SettingFragment : Fragment() {
         }
 
         binding.checkVersion.setOnClickListener {
+            Log.i(TAG, "checkVersion clicked")
+            "检查更新中...".showToast()
             requestInstallPermissions()
             mainActivity.settingActive()
         }
@@ -429,25 +432,18 @@ class SettingFragment : Fragment() {
 
     private fun requestInstallPermissions() {
         val context = requireContext()
-        val permissionsList = mutableListOf<String>()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            permissionsList.add(Manifest.permission.REQUEST_INSTALL_PACKAGES)
+            Log.i(TAG, "need REQUEST_INSTALL_PACKAGES, open settings")
+            val intent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+            intent.data = Uri.parse("package:${context.packageName}")
+            startActivity(intent)
+            "请允许安装未知应用权限".showToast()
+            return
         }
 
-        checkAndAddPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE, permissionsList)
-        checkAndAddPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE, permissionsList)
-
-        if (permissionsList.isNotEmpty()) {
-            Log.i(TAG, "ask $permissionsList")
-            ActivityCompat.requestPermissions(
-                requireActivity(),
-                permissionsList.toTypedArray(),
-                PERMISSIONS_REQUEST_CODE
-            )
-        } else {
-            updateManager.checkAndUpdate()
-        }
+        Log.i(TAG, "all permissions ok, call checkAndUpdate")
+        updateManager.checkAndUpdate()
     }
 
     private fun requestReadPermissions() {
