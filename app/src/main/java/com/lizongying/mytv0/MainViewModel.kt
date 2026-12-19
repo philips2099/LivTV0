@@ -165,12 +165,12 @@ class MainViewModel : ViewModel() {
             }
             val url = tvModel.tv.logo
 
-            var urls =
-                 listOf(
-                    "https://epg.112114.xyz/logo/$name.png"
-                ) + getUrls("https://raw.githubusercontent.com/fanmingming/live/main/tv/$name.png")
+           // var urls =
+            //     listOf(
+           //         "https://epg.112114.xyz/logo/$name.png"
+           //     ) + getUrls("https://raw.githubusercontent.com/fanmingming/live/main/tv/$name.png")
 
-            //var urls = getUrls("https://raw.githubusercontent.com/fanmingming/live/main/tv/$name.png")
+            var urls = getUrls("https://bzcloud.asuscomm.com:8443/IPTV/tv/$name.png")
 
             if (url.isNotEmpty()) {
                 urls = (getUrls(url) + urls).distinct()

@@ -990,9 +990,10 @@ class MainActivity : AppCompatActivity() {
             }
 
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (playerFragment.isAdded && !playerFragment.isHidden) {
+                val settingVisible = settingFragment.isAdded && !settingFragment.isHidden
+                if (!settingVisible && playerFragment.isAdded && !playerFragment.isHidden) {
                     playerFragment.switchLine()
-                } else {
+                } else if (!settingVisible) {
                     showSetting()
                 }
             }

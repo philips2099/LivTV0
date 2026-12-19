@@ -36,7 +36,7 @@ class PlayerFragment : Fragment() {
     private var lastTvId: Int = -1
     private val aspectRatio = 16f / 9f
 
-    private val handler = Handler(Looper.myLooper()!!)
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val delayHideVolume = 2 * 1000L
 
     override fun onCreateView(
@@ -183,9 +183,17 @@ class PlayerFragment : Fragment() {
         showDebugInfo(tvModel)
         try {
             player?.run {
-                tvModel.getVideoUrl() ?: return
+                var attempts = 0
+                val maxAttempts = tvModel.tv.uris.size
 
-                while (true) {
+                while (attempts < maxAttempts) {
+                    attempts++
+                    tvModel.getVideoUrl() ?: run {
+                        if (tvModel.isLastVideo()) break
+                        tvModel.nextVideo()
+                        continue
+                    }
+
                     val last = tvModel.isLastVideo()
                     val mediaItem = tvModel.getMediaItem()
                     if (mediaItem == null) {
@@ -208,14 +216,10 @@ class PlayerFragment : Fragment() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "play exception, index=${tvModel.videoIndexValue}, url=${tvModel.getVideoUrl()}", e)
-            if (!tvModel.isLastVideo()) {
-                tvModel.nextVideo()
-                tvModel.setReady(true)
-                play(tvModel)
-            } else {
-                tvModel.setErrInfo(R.string.play_error.getString())
-                "播放异常: ${e.message}".showToast()
-            }
+            tvModel.setErrInfo(R.string.play_error.getString())
+        } catch (e: Error) {
+            Log.e(TAG, "play error", e)
+            tvModel.setErrInfo(R.string.play_error.getString())
         }
     }
 
@@ -251,23 +255,25 @@ class PlayerFragment : Fragment() {
     }
 
     fun switchLine() {
-        if (_binding == null || tvModel == null) return
-        val tv = tvModel!!
-        if (tv.tv.uris.size <= 1) {
-            "没有更多线路".showToast()
-            return
-        }
         try {
-            val nextIndex = (tv.videoIndexValue + 1) % tv.tv.uris.size
-            binding.switchHint.text = "正在切换到线路 ${nextIndex + 1}/${tv.tv.uris.size}"
-            binding.switchHint.visibility = View.VISIBLE
+            val b = _binding ?: return
+            val tvm = tvModel ?: return
+            val tv = tvm.tv
+            if (tv.uris.size <= 1) {
+                "没有更多线路".showToast()
+                return
+            }
+            val nextIndex = (tvm.videoIndexValue + 1) % tv.uris.size
+            b.switchHint.text = "正在切换到线路 ${nextIndex + 1}/${tv.uris.size}"
+            b.switchHint.visibility = View.VISIBLE
             handler.removeCallbacks(hideSwitchHintRunnable)
             handler.postDelayed(hideSwitchHintRunnable, 3 * 1000L)
-            tv.nextVideo()
-            play(tv)
+            tvm.nextVideo()
+            play(tvm)
         } catch (e: Exception) {
             Log.e(TAG, "switchLine exception", e)
-            "切换线路异常: ${e.message}".showToast()
+        } catch (e: Error) {
+            Log.e(TAG, "switchLine error", e)
         }
     }
 
