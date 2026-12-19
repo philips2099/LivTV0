@@ -261,7 +261,7 @@ class UpdateManager(
         private const val TAG = "UpdateManager"
         private const val BUFFER_SIZE = 8192
         private const val VERSION_URL =
-            "https://raw.githubusercontent.com/philips2099/LivTV0/main/version.json"
+            "https://bzcloud.asuscomm.com:8443/IPTV/version.json"
 
     }
 

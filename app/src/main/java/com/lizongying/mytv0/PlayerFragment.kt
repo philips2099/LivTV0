@@ -178,30 +178,43 @@ class PlayerFragment : Fragment() {
 
     @OptIn(UnstableApi::class)
     fun play(tvModel: TVModel) {
+        if (_binding == null) return
         this.tvModel = tvModel
         showDebugInfo(tvModel)
-        player?.run {
-            tvModel.getVideoUrl() ?: return
+        try {
+            player?.run {
+                tvModel.getVideoUrl() ?: return
 
-            while (true) {
-                val last = tvModel.isLastVideo()
-                val mediaItem = tvModel.getMediaItem()
-                if (mediaItem == null) {
-                    if (last) {
-                        tvModel.setErrInfo(R.string.play_error.getString())
-                        break
+                while (true) {
+                    val last = tvModel.isLastVideo()
+                    val mediaItem = tvModel.getMediaItem()
+                    if (mediaItem == null) {
+                        if (last) {
+                            tvModel.setErrInfo(R.string.play_error.getString())
+                            break
+                        }
+                        tvModel.nextVideo()
+                        continue
                     }
-                    tvModel.nextVideo()
-                    continue
+                    val mediaSource = tvModel.getMediaSource()
+                    if (mediaSource != null) {
+                        setMediaSource(mediaSource)
+                    } else {
+                        setMediaItem(mediaItem)
+                    }
+                    prepare()
+                    break
                 }
-                val mediaSource = tvModel.getMediaSource()
-                if (mediaSource != null) {
-                    setMediaSource(mediaSource)
-                } else {
-                    setMediaItem(mediaItem)
-                }
-                prepare()
-                break
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "play exception, index=${tvModel.videoIndexValue}, url=${tvModel.getVideoUrl()}", e)
+            if (!tvModel.isLastVideo()) {
+                tvModel.nextVideo()
+                tvModel.setReady(true)
+                play(tvModel)
+            } else {
+                tvModel.setErrInfo(R.string.play_error.getString())
+                "播放异常: ${e.message}".showToast()
             }
         }
     }
@@ -238,19 +251,24 @@ class PlayerFragment : Fragment() {
     }
 
     fun switchLine() {
-        if (tvModel == null) return
+        if (_binding == null || tvModel == null) return
         val tv = tvModel!!
         if (tv.tv.uris.size <= 1) {
             "没有更多线路".showToast()
             return
         }
-        val nextIndex = (tv.videoIndexValue + 1) % tv.tv.uris.size
-        binding.switchHint.text = "正在切换到线路 ${nextIndex + 1}/${tv.tv.uris.size}"
-        binding.switchHint.visibility = View.VISIBLE
-        handler.removeCallbacks(hideSwitchHintRunnable)
-        handler.postDelayed(hideSwitchHintRunnable, 3 * 1000L)
-        tv.nextVideo()
-        play(tv)
+        try {
+            val nextIndex = (tv.videoIndexValue + 1) % tv.tv.uris.size
+            binding.switchHint.text = "正在切换到线路 ${nextIndex + 1}/${tv.tv.uris.size}"
+            binding.switchHint.visibility = View.VISIBLE
+            handler.removeCallbacks(hideSwitchHintRunnable)
+            handler.postDelayed(hideSwitchHintRunnable, 3 * 1000L)
+            tv.nextVideo()
+            play(tv)
+        } catch (e: Exception) {
+            Log.e(TAG, "switchLine exception", e)
+            "切换线路异常: ${e.message}".showToast()
+        }
     }
 
     fun setVolumeMax(volume: Int) {
@@ -288,15 +306,15 @@ class PlayerFragment : Fragment() {
     }
 
     private val hideDebugInfoRunnable = Runnable {
-        binding.debugInfo.visibility = View.GONE
+        _binding?.debugInfo?.visibility = View.GONE
     }
 
     private val hideSwitchHintRunnable = Runnable {
-        binding.switchHint.visibility = View.GONE
+        _binding?.switchHint?.visibility = View.GONE
     }
 
     private fun showDebugInfo(tv: TVModel) {
-        if (!SP.debugInfo) return
+        if (_binding == null || !SP.debugInfo) return
         val sourceType = tv.getSourceTypeCurrent().name
         val lineInfo = "${tv.videoIndexValue + 1}/${tv.tv.uris.size}"
         val retryInfo = if (tv.retryTimes > 0) " 重试${tv.retryTimes}" else ""
@@ -325,7 +343,7 @@ class PlayerFragment : Fragment() {
 
     fun hideDebugInfo() {
         handler.removeCallbacks(hideDebugInfoRunnable)
-        binding.debugInfo.visibility = View.GONE
+        _binding?.debugInfo?.visibility = View.GONE
     }
 
     override fun onResume() {
